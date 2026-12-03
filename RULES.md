@@ -27,8 +27,16 @@ These rules keep the AI budget on running the dashboard, not on building or test
 
 ## Design / UI consistency
 
-All pages (main dashboard, parliament paper viewer, any see-more or detail pages) must use the same fonts as the main page:
+All pages (main dashboard, See more sheets, detail pages, parliament paper viewer) must use the same fonts as the main page:
 - Body text: Inter (with system fallbacks)
-- Headings and UI labels: Inter Tight
+- Headings, UI labels, and news headlines (including the broadsheet/SMH-style front page and outlet stories): Inter Tight
 
-Load them via the same Google Fonts link used on the main page. Do not introduce system-only fonts or other typefaces on secondary pages.
+Do not use Georgia, Times, or any other serif for the news section or See more views. Load fonts via the same Google Fonts link used on the main page.
+
+## Weather
+
+Weather must always be for the user's current location:
+- Prefer live browser geolocation (navigator.geolocation)
+- Fall back to the last known location stored in localStorage (dd-ll)
+- Never hardcode Sydney or an edition location as the permanent weather source
+- The weather tile, mini weather, and related alerts must reflect the coordinates returned by geolocation or last-known position
