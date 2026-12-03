@@ -2180,7 +2180,7 @@ async function projectHare(env, L, k, cur) {
   const J = POLLJ[k], P = cur.pend; if (!P || !P.hare || !(cur.polls || []).length) return;
   const ps = [...cur.polls].sort((a, b) => b.date.localeCompare(a.date)), t0 = Date.parse(ps[0].date), rec = ps.filter(p => t0 - Date.parse(p.date) <= 30 * 864e5);
   if (Date.now() - t0 > 365 * 864e5) { delete cur.proj; return; }
-  const projKey = JSON.stringify(ps.slice(0, 12).map(p => `${p.pollster}|${p.date}`)) + "|" + P.divisions.map(d => d.name).join(",");
+  const projKey = JSON.stringify([...new Set(ps.map(p => `${p.pollster}|${p.date}`))].sort()) + "|" + P.divisions.map(d => d.name).join(",");
   if (cur.proj && cur.projKey === projKey) return;
   const av = {}, n = {}; for (const p of rec) for (const [c, v] of Object.entries(p.prim || {})) { av[c] = (av[c] || 0) + (+v || 0); n[c] = (n[c] || 0) + 1; } for (const c in av) av[c] = +(av[c] / n[c]).toFixed(1);
   const last = (cur.lastElection && cur.lastElection.prim) || {};
@@ -2196,11 +2196,12 @@ async function projectHare(env, L, k, cur) {
 async function projectSeats(env, L, k, cur) {
   const J = POLLJ[k], P = cur.pend; if (!P || !(P.seats || []).length || !(cur.polls || []).length) return;
   const ps = [...cur.polls].sort((a, b) => b.date.localeCompare(a.date)), t0 = Date.parse(ps[0].date), rec = ps.filter(p => t0 - Date.parse(p.date) <= 30 * 864e5);
-  if (Date.now() - t0 > 365 * 864e5) { delete cur.proj; return; }   // no current polling: nothing to project from
+  // Keep the last analysis indefinitely until a new poll arrives; do not drop it for age alone.
   const av = key => { const o = {}, n = {}; for (const p of rec) for (const [k2, v] of Object.entries(p[key] || {})) { o[k2] = (o[k2] || 0) + (+v || 0); n[k2] = (n[k2] || 0) + 1; } for (const k2 in o) o[k2] = +(o[k2] / n[k2]).toFixed(1); return o; };
   const prim = av("prim"), tpp = av("tpp"), last = (cur.lastElection && cur.lastElection.prim) || {};
-  // recalibrate only when a new poll is published (the set of polls changes); no timed re-runs
-  const projKey = JSON.stringify(ps.slice(0, 12).map(p => `${p.pollster}|${p.date}`));
+  // recalibrate only when a new poll is published (the set of polls changes); no timed re-runs.
+  // Key on the sorted set of every poll (pollster|date) so order and the 30-day window never force a re-run.
+  const projKey = JSON.stringify([...new Set(ps.map(p => `${p.pollster}|${p.date}`))].sort());
   if (cur.proj && cur.projKey === projKey) return;
   const delta = Object.fromEntries(Object.keys(prim).map(p => [p, last[p] != null ? +(prim[p] - last[p]).toFixed(1) : null]));
   const r = await ai(env, PROJ_SYS, `House: ${J.name === "Federal" ? "Australian House of Representatives" : J.name + " lower house"} (${P.total || P.seats.length} seats, ${P.majority} for a majority). Election: ${cur.election || ""}.
