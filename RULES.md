@@ -24,3 +24,11 @@ OpenRouter models must never be used to generate, review, or apply code changes.
 - Fallback when OpenRouter is unavailable: Groq free models
 
 These rules keep the AI budget on running the dashboard, not on building or testing it.
+
+## Design / UI consistency
+
+All pages (main dashboard, parliament paper viewer, any see-more or detail pages) must use the same fonts as the main page:
+- Body text: Inter (with system fallbacks)
+- Headings and UI labels: Inter Tight
+
+Load them via the same Google Fonts link used on the main page. Do not introduce system-only fonts or other typefaces on secondary pages.
