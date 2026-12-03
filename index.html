@@ -593,6 +593,11 @@ body.chat-open .chatfab{display:none}
  #app.desk .dwide{margin:0 0 18px}#app.desk .dcols{margin-bottom:18px}
  #app.desk .dwide .olist{columns:3 300px}#app.desk .dwide .outlet{break-inside:avoid}
 }
+
+@media(min-width:1100px){
+ #app.desk #polling{max-width:50%;width:50%}
+}
+
 @media(max-width:1099px){.mini{margin-right:52px}}
 @media(max-width:640px){.srch{top:16px;transform:none;right:16px}}
 
@@ -1884,7 +1889,7 @@ function intlElection(e){
 // ---- Polling (Work › Misc): NSW first, then federal and every state and territory; 2PP, trend, primaries, preferred leader, satisfaction, pendulum ----
 const POLLTABS=[['nsw','NSW'],['federal','Federal'],['vic','VIC'],['qld','QLD'],['wa','WA'],['sa','SA'],['tas','TAS'],['act','ACT'],['nt','NT']];
 const POLLCOL={ALP:'#e2231a',LAB:'#e2231a',LIB:'#1c4f9c',LNP:'#1c4f9c','L/NP':'#1c4f9c',COA:'#1c4f9c',NAT:'#0b4d2c',GRN:'#10a24b',GRE:'#10a24b',ONP:'#f36c21',IND:'#8a8f98',OTH:'#b3b8bf',TEAL:'#00a3ad',CLP:'#1c4f9c',JLN:'#7a4fbf',SFF:'#8b5e3c',UAP:'#ffd200',FF:'#6a1b9a'};
-let POLLT='nsw',POLLD=null;
+let POLLT='nsw',POLLD=null,POLLOPEN=false;
 function pcol(J,k){const n=((J.parties&&J.parties[k]&&J.parties[k].name)||'')+' '+k;if(/one nation|\bONP\b|\bON\b/i.test(n))return '#f36c21';if(/green/i.test(n))return POLLCOL.GRN;if(/country liberal|\bCLP\b/i.test(n))return POLLCOL.LIB;if(/labor|\bALP\b/i.test(n))return POLLCOL.ALP;if(/national(?!.*liberal)|\bNAT\b/i.test(n)&&!/coalition|L\/NP|LNP/i.test(n))return POLLCOL.NAT;if(/liberal|coalition|L\/NP|\bLNP\b/i.test(n))return POLLCOL.LIB;return POLLCOL[k]||POLLCOL[String(k).toUpperCase()]||(J.parties&&J.parties[k]&&J.parties[k].colour)||'#8a8f98'}
 function pname(J,k){const n=(J.parties&&J.parties[k]&&J.parties[k].name)||k,t=n+' '+k;return /one nation|\bONP\b/i.test(t)?'One Nation':/country liberal|\bCLP\b/i.test(t)?'Country Liberals':/coalition|liberal.national|L\/NP|\bLNP\b/i.test(t)?(/\bLNP\b/.test(t)&&POLLT==='qld'?'LNP':'Coalition'):/^lib/i.test(t)?'Liberal':/green/i.test(t)?'Greens':/labor|\bALP\b/i.test(t)?'Labor':/^nat/i.test(t)?'Nationals':/^(oth|others)/i.test(t)?'Others (incl. independents)':/^ind/i.test(t)?'Independents':n}
 // Caucus / Campaign Bulletin: the latest one stays until the next arrives
@@ -1904,7 +1909,8 @@ function nextEl(k){const d=FIXEDEL[k],kind=k==='federal'?'federal':k==='act'||k=
 const LEADERP={albanese:'ALP',taylor:'LIB',ley:'LIB',dutton:'LIB',hanson:'ONP',minns:'ALP',sloane:'LIB',speakman:'LIB',newman:'ONP',allan:'ALP',carroll:'ALP',wilson:'LIB',battin:'LIB',sandell:'GRN',pickering:'ONP',crisafulli:'LNP',miles:'ALP',cook:'ALP',zempilas:'LIB',caddies:'ONP',malinauskas:'ALP',hurn:'LIB',tarzia:'LIB',bernardi:'ONP',rockliff:'LIB',willie:'ALP',winter:'ALP',barr:'ALP',parton:'LIB',lee:'LIB',finocchiaro:'CLP',uibo:'ALP',lawler:'ALP',gunner:'ALP',higgins:'CLP',mills:'IND'};
 function polling(P){
  POLLD=P;let h=head('polling','vote','Polling');
- h+=`<div class="btabs pollt">${POLLTABS.map(([k,l])=>`<button type="button" data-pollt="${k}" aria-pressed="${POLLT===k}">${l}</button>`).join('')}</div>`;
+ h+=`<div class="btabs pollt">${POLLTABS.map(([k,l])=>`<button type="button" data-pollt="${k}" aria-pressed="${POLLOPEN&&POLLT===k}">${l}</button>`).join('')}</div>`;
+ if(!POLLOPEN)return h+'</section>';
  // pollsters split independents out differently: fold independents (and Teals) into Others for every poll, so the averages compare like with like
  const foldO=pr=>{if(!pr)return pr;const o={};let oth=0,any=false;for(const[k,v]of Object.entries(pr)){if(/^(IND|TEAL|OTH|OTHERS?)$/i.test(k)){oth+=(+v||0);any=true}else o[k]=v}if(any)o.OTH=+oth.toFixed(1);return o};
  const J0=P&&P[POLLT],J=J0&&{...J0,polls:(J0.polls||[]).filter(p=>!/election|result|abc news|electoral commission|\b(aec|vec|nswec|ecq)\b/i.test(p.pollster||'')).map(p=>({...p,prim:foldO(p.prim)})),lastElection:J0.lastElection&&{...J0.lastElection,prim:foldO(J0.lastElection.prim)}};
@@ -2033,7 +2039,7 @@ function pollPend(J,sides,A){
  <details class="pendd"><summary>${PJ?'Pendulum and uniform-swing comparison':'Seat-by-seat pendulum'}</summary><div class="pend"><div class="pdc" style="--c:${pcol(J,a)}"><h5>${esc(pname(J,a))} seats</h5>${la_.map(x=>row(x,a,fallA.includes(x))).join('')}</div><div class="pdc" style="--c:${pcol(J,b)}"><h5>${esc(pname(J,b))} seats</h5>${lb_.map(x=>row(x,b,fallB.includes(x))).join('')}</div></div>${X.length?`<div class="pdc pdx" style="--c:#8a8f98"><h5>Crossbench seats</h5>${X.map(x=>`<div class="pdr${xlost.includes(x)?' fall':''}" style="--c:${pcol(J,x.party)}"><span>${esc(x.seat)} <small>${esc(x.party)}${x.vs?' v '+esc(x.vs):''}</small></span><b>${x.margin.toFixed(1)}</b></div>`).join('')}</div>`:''}</details>
  <p class="tiny muted" style="margin:4px 0 0">Margins (two-party) from ${esc(p.src||'the pendulum')}. Struck-through seats would change hands on this swing. Seats contested against an independent, Teal, Green or One Nation move with that group's change in primary vote since the last election${dG('IND')||dG('GRN')||dG('ONP')?` (independents/others ${dG('IND')>0?'+':''}${dG('IND').toFixed(1)}, Greens ${dG('GRN')>0?'+':''}${dG('GRN').toFixed(1)}, One Nation ${dG('ONP')>0?'+':''}${dG('ONP').toFixed(1)})`:''}.</p>`;
 }
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pollt]');if(!b)return;e.preventDefault();POLLT=b.dataset.pollt;document.querySelectorAll('#polling').forEach(x=>x.outerHTML=polling(POLLD))});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pollt]');if(!b)return;e.preventDefault();const k=b.dataset.pollt;if(POLLOPEN&&POLLT===k){POLLOPEN=false}else{POLLT=k;POLLOPEN=true}document.querySelectorAll('#polling').forEach(x=>x.outerHTML=polling(POLLD))});
 
 // ---- Pin any news article: right-click on a computer, long-press on a phone. It goes to Work › Media › Pinned ----
 const PINZONE='#news,.sheet,#sportsnews,#world,#monitor,#releases,#media,#brief,.nsnip,#stories';
