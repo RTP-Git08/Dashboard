@@ -1,0 +1,27 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deps
+        run: pip install blake3
+      - name: Deploy site
+        env:
+          CF_ACC: ${{ secrets.CF_ACC }}
+          CF_TOK: ${{ secrets.CF_TOK }}
+        run: |
+          mkdir -p site
+          # Copy the static assets needed for the Pages deployment
+          cp index.html work_view.js dashsync.user.js paper.html manifest.webmanifest site/ 2>/dev/null || true
+          cp *.png *.svg site/ 2>/dev/null || true
+          # Other JS that might be referenced
+          cp calparse.js ical.min.js mail.js racing.js push.js sw.js site/ 2>/dev/null || true
+          python3 deploy.py site
