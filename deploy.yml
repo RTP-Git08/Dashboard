@@ -1,0 +1,32 @@
+name: Deploy
+# Push to main deploys what changed. Secrets CF_ACC and CF_TOK are set in the repository's Settings > Secrets and variables > Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: What changed
+        id: ch
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "site=1" >> $GITHUB_OUTPUT; echo "engine=1" >> $GITHUB_OUTPUT; exit 0; fi
+          git diff --name-only HEAD~1 HEAD > changed.txt || true
+          grep -q '^site/' changed.txt && echo "site=1" >> $GITHUB_OUTPUT || true
+          grep -qE '^(engine/|tools/pdfparse/)' changed.txt && echo "engine=1" >> $GITHUB_OUTPUT || true
+      - name: Build paper reader
+        if: steps.ch.outputs.engine == '1'
+        run: cd tools/pdfparse && npm install --no-audit --no-fund && npm run build
+      - name: Deploy engine
+        if: steps.ch.outputs.engine == '1'
+        env: { CF_ACC: "${{ secrets.CF_ACC }}", CF_TOK: "${{ secrets.CF_TOK }}" }
+        run: ./deploy_engine.sh
+      - name: Deploy site
+        if: steps.ch.outputs.site == '1'
+        env: { CF_ACC: "${{ secrets.CF_ACC }}", CF_TOK: "${{ secrets.CF_TOK }}" }
+        run: ./deploy_site.sh

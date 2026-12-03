@@ -1,0 +1,9 @@
+{
+  "name": "dashboard-paperparse",
+  "private": true,
+  "description": "Builds engine/paperparse.bundle.js (rule-based NSW Parliament paper reader) from engine/paperparse.js",
+  "scripts": {
+    "build": "esbuild ../../engine/paperparse.js --bundle --format=esm --platform=neutral --main-fields=module,main --target=es2022 --minify --outfile=../../engine/paperparse.bundle.js"
+  },
+  "dependencies": { "esbuild": "^0.28.2", "unpdf": "^2.2.3" }
+}

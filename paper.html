@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Parliament paper</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9e9ec;--bar:#fff;--ink:#16161a;--mut:#666;--hl:rgba(255,214,0,.38);--edge:#f2b600}
+@media (prefers-color-scheme:dark){:root{--bg:#121214;--bar:#1d1d21;--ink:#eee;--mut:#9a9aa2}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,Inter,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--bar);border-bottom:1px solid rgba(127,127,127,.25)}
+header a{color:inherit;text-decoration:none;font-weight:600;white-space:nowrap}header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}header small{color:var(--mut);white-space:nowrap}
+#pages{padding:10px 0 40px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.pg{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:100%}.pg canvas{display:block;width:100%;height:auto}
+.hl{position:absolute;background:var(--hl);border-left:4px solid var(--edge);pointer-events:none;border-radius:2px}
+#msg{padding:40px 20px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><a href="/" id="back">← Dashboard</a><b id="ttl">Parliament paper</b><small id="pgn"></small><a id="orig" href="#" target="_blank" rel="noopener">PDF ↗</a></header>
+<div id="msg">Loading the paper…</div>
+<div id="pages"></div>
+<script type="module">
+// Opens the paper the dashboard last read and lands on the item: page p, with the item (number n) highlighted from its number to its "Notice given" line
+const Q = new URLSearchParams(location.search), H = Q.get('h') === 'LC' ? 'LC' : 'LA', PN = (Q.get('no') || '').replace(/\D/g, ''), P = Math.max(1, parseInt(Q.get('p')) || 1), N = (Q.get('n') || '').replace(/\D/g, '');
+document.getElementById('ttl').textContent = (H === 'LA' ? 'Business Paper' : 'Notice Paper') + (PN ? ' No. ' + PN : '') + (N ? ' · item ' + N : '');
+if (Q.get('src')) document.getElementById('orig').href = Q.get('src'); else document.getElementById('orig').remove();
+document.getElementById('back').onclick = e => { if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } };
+const msg = document.getElementById('msg');
+try {
+  const pdfjs = await import('/lib/pdfjs/pdf.min.js'); pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/pdf.worker.min.js';
+  const pdf = await pdfjs.getDocument({ url: '/api/paperpdf?h=' + H + (PN ? '&no=' + PN : ''), isEvalSupported: false }).promise;
+  msg.remove();
+  const wrap = document.getElementById('pages'), W = Math.min(window.innerWidth - 12, 900), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), scale = W / v1.width, slots = [];
+  for (let i = 1; i <= pdf.numPages; i++) { const d = document.createElement('div'); d.className = 'pg'; d.dataset.p = i; d.style.width = W + 'px'; d.style.height = (v1.height * scale) + 'px'; wrap.appendChild(d); slots.push(d); }
+  const done = new Set();
+  async function render(i) {
+    if (done.has(i) || i < 1 || i > pdf.numPages) return; done.add(i);
+    const page = await pdf.getPage(i), vp = page.getViewport({ scale: scale * dpr }), c = document.createElement('canvas'), slot = slots[i - 1];
+    c.width = vp.width; c.height = vp.height; slot.style.height = 'auto'; slot.prepend(c);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if (i === P && N) mark(page, slot);
+  }
+  async function mark(page, slot) {
+    // find the item's number at the start of a line, then run down to the next item number (or the page end)
+    const tc = await page.getTextContent(), vp = page.getViewport({ scale }), its = tc.items.filter(t => t.str.trim());
+    const isNo = t => new RegExp('^\\*?' + N + '\\.?$').test(t.str.trim()) || new RegExp('^\\*?' + N + '\\.?\\s').test(t.str.trim());
+    const start = its.find(isNo); if (!start) { slot.scrollIntoView({ block: 'start' }); return; }
+    const x0 = start.transform[4], y0 = start.transform[5];
+    const nextNo = its.filter(t => t !== start && t.transform[5] < y0 - 2 && Math.abs(t.transform[4] - x0) < 14 && /^\*?\d{1,5}\.?$/.test(t.str.trim())).sort((a, b) => b.transform[5] - a.transform[5])[0];
+    const yEnd = nextNo ? nextNo.transform[5] + 8 : Math.min(...its.map(t => t.transform[5])) - 4;
+    const [, top] = vp.convertToViewportPoint(0, y0 + 12), [, bot] = vp.convertToViewportPoint(0, yEnd);
+    const hl = document.createElement('div'); hl.className = 'hl';
+    hl.style.cssText = `left:${(x0 - 6) * scale}px;right:${10 * scale}px;top:${top}px;height:${Math.max(18, bot - top)}px`;
+    slot.appendChild(hl); hl.scrollIntoView({ block: 'center' });
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const i = +e.target.dataset.p; render(i); render(i + 1); document.getElementById('pgn').textContent = 'p. ' + i + ' / ' + pdf.numPages; } }), { rootMargin: '600px 0px' });
+  slots.forEach(s => io.observe(s));
+  slots[P - 1].scrollIntoView({ block: 'start' }); await render(P); render(P + 1); render(P - 1);
+} catch (e) { msg.textContent = 'Couldn’t open the paper here (' + (e.message || e) + ').'; }
+</script>
+</body>
+</html>
