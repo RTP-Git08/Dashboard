@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Parliament paper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#e9e9ec;--bar:#fff;--ink:#16161a;--mut:#666;--hl:rgba(255,214,0,.38);--edge:#f2b600}
 @media (prefers-color-scheme:dark){:root{--bg:#121214;--bar:#1d1d21;--ink:#eee;--mut:#9a9aa2}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,Inter,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Helvetica Neue",Arial,sans-serif}
+h1,h2,h3,header b,header a{font-family:"Inter Tight",Inter,sans-serif}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--bar);border-bottom:1px solid rgba(127,127,127,.25)}
 header a{color:inherit;text-decoration:none;font-weight:600;white-space:nowrap}header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}header small{color:var(--mut);white-space:nowrap}
 #pages{padding:10px 0 40px;display:flex;flex-direction:column;align-items:center;gap:10px}
