@@ -91,7 +91,11 @@ async function copyQon(panel){
  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);wtoast(`Copied ${plur(R.length,'question')} — paste into your email`)}
  catch(e){try{await navigator.clipboard.writeText(txt);wtoast('Copied as plain text')}catch(e2){wtoast('Copy didn\'t work in this browser')}}
 }
-function wtoast(t){const d=document.createElement('div');d.className='wtoast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function wtoast(t,ms){const d=document.createElement('div');d.className='wtoast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||2600)}
+// the minister who holds the five portfolios, from the Member contacts list (so it follows a reshuffle)
+const PFMIN=/Gaming and Racing|Aboriginal Affairs|Veterans|Medical Research|Central Coast/i;
+const pfMinisters=m=>(m&&m.rows||[]).filter(x=>(x.min||[]).some(o=>/^Minister/i.test(o)&&PFMIN.test(o))).map(x=>({ln:x.ln||String(x.n||'').split(' ').pop(),name:String(x.n||'').replace(/\b(The Hon\.?|Hon\.?|Dr|Mr|Mrs|Ms|MP|MLC|SC|AM|OAM)\b\.?/g,'').replace(/\s+/g,' ').trim()})).filter(x=>x.ln);
+
 
 // Orders for Papers (Legislative Council, SO 52)
 function ofp(o){
@@ -142,7 +146,7 @@ function memberFilter(panel){
 
 // Parliament dashboard
 function parl(Wd){
- let h=head('parl','vote','Parliament of NSW');const today=sydYmd(),cal=Wd.cal||{days:{}},tk=dayKind((cal.days||{})[today]);
+ let h=head('parl','vote','Parliament of NSW').replace('</h2></div>','</h2><button class="psyncb" type="button" title="Sync everything from the Parliament website">⟳ Sync Parliament</button></div>');const today=sydYmd(),cal=Wd.cal||{days:{}},tk=dayKind((cal.days||{})[today]);
  const Q=qonRows(Wd.qon),O=ofpRows(Wd.ofp),open=Q.filter(r=>r.st==='D');
  const over=open.filter(r=>r.dd&&r.dd<today).length,wk=open.filter(r=>r.dd&&r.dd>=today&&ddiff(r.dd,today)<=7).length;
  const odue=O.filter(r=>!r.rc&&r.dd&&r.dd>=today&&ddiff(r.dd,today)<=14).length,omine=O.filter(r=>!r.rc&&r.dd&&r.dd>=today&&r.mine).length;
@@ -208,21 +212,38 @@ async function switchMode(m,push){
 document.addEventListener('click',e=>{const a=e.target.closest('.modes a');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();switchMode(a.dataset.mode,a.dataset.mode!==MODE)});
 addEventListener('popstate',()=>{const m=/^\/work\/?$/.test(location.pathname)?'work':'daily';if(m!==MODE)switchMode(m,false)});
 
-// the "Sync Work Digest" bookmark opens this page at /work#sync and posts what it read on the Parliament site
+// the "Sync Work Digest" bookmark / helper posts what it read on the Parliament site
 const PORIGIN='https://www.parliament.nsw.gov.au';
-if(location.hash==='#sync'&&window.opener){
- history.replaceState(null,'','/work');
+// inject styles for the Sync Parliament button (restored from previous version)
+if(!document.getElementById('psync-styles')){const s=document.createElement('style');s.id='psync-styles';s.textContent='#parl .seemore,#parl .wfoot,#parl .psynchelp{display:none}.psyncb{margin-left:auto;font:600 12.5px Inter,sans-serif;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card,transparent);color:var(--ink);cursor:pointer;white-space:nowrap}.psyncb:disabled{opacity:.6}.psyncb{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.psyncb small{font-weight:500;font-size:10.5px;color:var(--muted)}.psyncb small.stale{color:#b7791f}#parl .shead .tstamp{margin-left:8px}';document.head.appendChild(s)}
+document.addEventListener('click',e=>{const b=e.target.closest('.psyncb');if(!b)return;
+ const t0=Math.max(...['qon','ofp','members','papers'].map(k=>(W&&W[k]&&W[k].at)||0));b.disabled=true;b.textContent='⟳ Syncing…';
+ // from an iPhone/iPad Home Screen web app, hand off to real Safari (web apps can't run the Userscripts extension); elsewhere a new tab
+ const PU='https://www.parliament.nsw.gov.au/#ddsync',standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches,ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(standalone&&ios)location.href='x-safari-'+PU;else{const pw=window.open(PU,'_blank');if(pw)ddReceive(pw,true)}
+ let n=0;const iv=setInterval(async()=>{n++;const w=await loadWork();const t1=Math.max(...['qon','ofp','members','papers'].map(k=>(w&&w[k]&&w[k].at)||0));
+  if(t1>t0){clearInterval(iv);renderWork();wtoast('Parliament synced')}
+  else if(n===5){wtoast('Nothing back yet. If the Parliament tab didn\'t start syncing, install the sync helper once: open '+location.origin+'/dashsync.user.js with Violentmonkey installed.',12000)}
+  else if(n>=18){clearInterval(iv);const bb=document.querySelector('.psyncb');if(bb){bb.disabled=false;bb.textContent='⟳ Sync Parliament'}}},8000);
+});
+// the receiving half of a Parliament sync: talks to the Parliament tab (peer) that reads the site, saves what it sends
+function ddReceive(peer,SYNCALL){
  const bar=document.createElement('div');bar.className='wtoast';bar.textContent='Waiting for the Parliament site…';document.body.appendChild(bar);
  let got=false;
- (async()=>{const w0=await loadWork();const need=['qon','ofp'];if(!w0||!w0.members||Date.now()-(w0.members.at||0)>7*864e5)need.push('members');
-  const ping=()=>{if(!got)try{window.opener.postMessage({t:'dd-ready',need},PORIGIN)}catch(e){}};ping();const iv=setInterval(()=>{if(got)clearInterval(iv);else ping()},1500);setTimeout(()=>clearInterval(iv),120000)})();
+ (async()=>{const w0=await loadWork();const need=['qon','ofp'];if(!w0||!w0.members||Date.now()-(w0.members.at||0)>7*864e5)need.push('members');if(!w0||!w0.bills||Date.now()-(w0.bills.at||0)>12*3600e3)need.push('bills');
+  need.push('papers');if(SYNCALL)for(const k of ['members','bills'])if(!need.includes(k))need.push(k);const est=(w0&&w0.papers&&w0.papers.est&&w0.papers.est.url)||'';
+  const ping=()=>{if(!got)try{peer.postMessage({t:'dd-ready',need,est,noms:['BH','LC'].includes(dayKind(((w0&&w0.cal&&w0.cal.days)||{})[sydYmd()])),mins:pfMinisters(w0&&w0.members).map(x=>x.name)},PORIGIN)}catch(e){}};ping();const iv=setInterval(()=>{if(got)clearInterval(iv);else ping()},1500);setTimeout(()=>clearInterval(iv),120000)})();
+ // notices of motion PDFs from the watching Parliament tab: saved for the engine, which emails them
+ addEventListener('message',async e=>{if(e.origin!==PORIGIN||!e.data||e.data.t!=='dd-noms')return;try{const r=await fetch('/api/noms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docs:e.data.docs})});const j=await r.json();bar.hidden=false;bar.textContent=j.ok?(j.added?'Notices of motion received: emailing them now':'Notices of motion: already sent'):'Couldn’t save the notices of motion';}catch(err){}});
  addEventListener('message',async e=>{
-  if(e.origin!==PORIGIN||!e.data||e.data.t!=='dd-data'||got)return;got=true;bar.textContent='Saving…';
-  const body={};for(const k of ['qon','ofp','members'])if(e.data[k])body[k]=e.data[k];
+  if(e.origin!==PORIGIN||!e.data||e.data.t!=='dd-data'||got||(e.source&&e.source!==peer))return;got=true;bar.textContent='Saving…';
+  const body={};for(const k of ['qon','ofp','members','bills','papers','est','paperDiag'])if(e.data[k])body[k]=e.data[k];
   let saved={};try{const r=await fetch('/api/worksync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();saved=j.saved||{}}catch(err){saved={error:String(err)}}
   try{e.source.postMessage({t:'dd-done',saved},PORIGIN)}catch(err){}
-  const s=Object.entries(saved).map(([k,v])=>`${{qon:'questions',ofp:'orders',members:'members'}[k]||k}: ${v}`).join(' · ');
-  bar.textContent='Synced · '+s;setTimeout(()=>bar.remove(),5000);
-  await loadWork();if(MODE==='work')renderWork();
+  const s=Object.entries(saved).map(([k,v])=>k==='newQuestions'?(v?`${v} new`:''):`${{qon:'questions',ofp:'orders',members:'members',bills:'bills',papers:'papers',est:'estimates'}[k]||k}: ${v}`).filter(Boolean).join(' · ');
+  if(SYNCALL)try{await fetch('/api/refreshall',{method:'POST'})}catch(err){}
+  bar.textContent='Synced · '+s+(SYNCALL?' · refreshing the rest of the dashboard':'');setTimeout(()=>bar.remove(),5000);
+  await loadWork();if(MODE!=='daily')renderWork();
  });
 }
+{const SA=location.hash==='#syncall';if((location.hash==='#sync'||SA)&&window.opener){history.replaceState(null,'','/work');ddReceive(window.opener,SA)}}
