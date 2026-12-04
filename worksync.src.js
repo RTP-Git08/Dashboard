@@ -118,7 +118,7 @@
           const isPaper = x => new RegExp("^\\s*" + label + "\\b", "i").test(x.t) && !/about/i.test(x.t);
           const own = a => { let e = a, best = ""; for (let i = 0; i < 6 && e && e.parentElement; i++) { e = e.parentElement; if ([...e.querySelectorAll("a[href]")].filter(y => isPaper({ t: txt(y) })).length > 1) break; const t = txt(e); if (iso(t)) { best = t; break; } } return best; };
           const cand = links.filter(isPaper).length ? links.filter(isPaper) : links.filter(x => !/about/i.test(x.t));
-          const dated = cand.map(x => { const ctx = own(x.a); return { ...x, d: iso(x.t) || iso(ctx) || iso(x.u.replace(/[-_]/g, " ")), no: +((ctx.match(/Number\s*:?\s*(\d+)/i) || [])[1] || 0) }; }).filter(x => x.d).sort((p, q) => q.d.localeCompare(p.d) || q.no - p.no);
+          const dated = cand.map(x => { const ctx = own(x.a); const noM = (x.t + " " + ctx).match(/Number\s*:?\s*(\d+)/i); return { ...x, d: iso(x.t) || iso(ctx) || iso(x.u.replace(/[-_]/g, " ")), no: +(noM ? noM[1] : 0) }; }).filter(x => x.d).sort((p, q) => q.d.localeCompare(p.d) || q.no - p.no);
           const pick = dated[0] || cand.find(x => /\.pdf/i.test(x.u));
           out.paperDiag.push({ house, page: B + path, links: links.length, cand: cand.length, dated: dated.length, pick: pick ? { t: pick.t, u: pick.u, d: pick.d, no: pick.no } : null, sample: links.slice(0, 12).map(x => ({ t: x.t.slice(0, 60), u: x.u.slice(0, 160) })), v: "1.5" });
           if (!pick) continue;

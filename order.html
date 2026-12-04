@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order for Papers</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f6f7f8;color:#1a1d21}
+.bar{background:#1a1d21;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
+.bar a{color:#fff;text-decoration:none;font-weight:600}
+.wrap{display:flex;max-width:900px;margin:0 auto;padding:20px 16px;gap:20px}
+.main{flex:1;min-width:0}
+h1{font-size:20px;margin:0 0 8px}
+.meta{color:#5c656d;font-size:14px;margin:0 0 16px}
+.txt{background:#fff;border-radius:12px;padding:20px;font-size:15px;line-height:1.6;white-space:pre-wrap;border:1px solid #e4e6e8}
+.side{flex:none;width:140px}
+.copy{width:100%;padding:12px;border-radius:8px;border:0;background:#1a73e8;color:#fff;font-weight:600;cursor:pointer}
+.link{display:block;margin-top:16px;padding:10px 16px;border-radius:8px;background:#e8eaed;color:#1a1d21;text-decoration:none;font-weight:600;text-align:center}
+@media(max-width:600px){.wrap{flex-direction:column}.side{width:100%;order:-1}.copy{width:auto}}
+</style>
+</head>
+<body>
+<div class="bar"><a href="javascript:history.back()">← Back</a><span>Order for Papers</span></div>
+<div class="wrap">
+<div class="main">
+<h1 id="sub"></h1>
+<p class="meta" id="meta"></p>
+<div class="txt" id="txt"></div>
+<a class="link" id="pl" target="_blank">Parliament page ↗</a>
+</div>
+<div class="side">
+<button class="copy" id="cp">Copy text</button>
+</div>
+</div>
+<script>
+const q=new URLSearchParams(location.search),id=q.get('id'),s=q.get('s'),a=q.get('a'),od=q.get('od'),t=q.get('t');
+document.getElementById('sub').textContent=s||'Order for Papers';
+document.getElementById('meta').textContent=(a?'Ordered by '+a:'')+(od?' · '+od:'');
+document.getElementById('pl').href='https://www.parliament.nsw.gov.au/parliamentary-business/tabled-papers-details?id='+id;
+document.getElementById('txt').textContent=t||s||'';
+document.getElementById('cp').onclick=()=>{navigator.clipboard.writeText(t||s||'');document.getElementById('cp').textContent='Copied';setTimeout(()=>document.getElementById('cp').textContent='Copy text',1500)};
+</script>
+</body>
+</html>
