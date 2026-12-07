@@ -1130,6 +1130,15 @@ function calendar(c){
 // ---- Leave by: the next event with a place, on public transport from where you are, arriving on time ----
 let LVHTML='',LVKEY='';
 const MOD={1:['train','T'],2:['metro','M'],4:['lightrail','L'],5:['bus','B'],7:['bus','B'],9:['ferry','F'],10:['bus','B'],11:['bus','B']};
+function modeFor(cls, line){
+  const ln=String(line||'').toUpperCase().replace(/\s+/g,'');
+  if(/^M\d/.test(ln)||/METRO/.test(ln)) return 'metro';
+  if(/^L\d/.test(ln)||/LIGHT.?RAIL/.test(ln)) return 'lightrail';
+  if(/^(F\d|MFF)/.test(ln)||/FERRY/.test(ln)) return 'ferry';
+  if(/^(T\d{1,2}|SCO|CCN|BMT|SHL|HUN|CTY)/.test(ln)||/TRAIN/.test(ln)) return 'train';
+  const md=MOD[cls];
+  return md?md[0]:'bus';
+}
 function sydMs(date,h,mi){const [y,mo,d]=date.split('-').map(Number);for(const o of [11,10]){const t=Date.UTC(y,mo-1,d,h-o,mi);if(+new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',hour:'numeric',hourCycle:'h23'}).format(new Date(t))===h)return t}return Date.UTC(y,mo-1,d,h-10,mi)}
 function nextOut(c){
  const now=Date.now(),fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney'});
@@ -1146,7 +1155,7 @@ async function leaveBy(){
  const key=ev.title+ev.at+Math.round(pos.lat*200)+Math.round(pos.lon*200);if(key===LVKEY&&el.innerHTML)return;LVKEY=key;
  try{const r=await fetch(`/api/leaveby?lat=${pos.lat.toFixed(5)}&lon=${pos.lon.toFixed(5)}&dest=${encodeURIComponent(ev.addr)}&at=${ev.at}`);const j=await r.json();if(!j.leave){LVHTML='';el.innerHTML='';return}
   const t=x=>new Date(x).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit',timeZone:'Australia/Sydney'}).replace(' ',''),mins=Math.round((Date.parse(j.leave)-Date.now())/60e3);
-  const legs=j.legs.filter(l=>l.cls).map(l=>{const md=MOD[l.cls]||['bus','B'];return `<span class="lvleg"><img src="img/mode-${md[0]}.png" alt="" width="16" height="16">${esc(l.line)} <small>${esc(l.from.replace(/ Station$/,''))} ${t(l.dep)}</small></span>`}).join('<i class="lvarr">›</i>');
+  const legs=j.legs.filter(l=>l.cls).map(l=>{const md=modeFor(l.cls,l.line);return `<span class="lvleg"><img src="img/mode-${md}.png" alt="" width="16" height="16">${esc(l.line)} <small>${esc(l.from.replace(/ Station$/,''))} ${t(l.dep)}</small></span>`}).join('<i class="lvarr">›</i>');
   LVHTML=`<div class="lvtop"><b>Leave by ${t(j.leave)}</b><span>${mins<=0?'now':mins<60?'in '+mins+' min':'in '+Math.floor(mins/60)+' h '+(mins%60)+' min'}</span></div><div class="lvfor">for ${esc(ev.title)} · ${esc(ev.time)} · arrive ${t(j.arrive)}</div>${legs?`<div class="lvlegs">${legs}</div>`:'<div class="lvfor">Walk</div>'}`;
   el.innerHTML=LVHTML}catch(e){}
 }
@@ -2739,7 +2748,7 @@ function render(d){
   eat:()=>eat(d.eat),transport:()=>transport(d.transport),happyhours:()=>happyhours(d.happyHours),bottleo:()=>bottleo(d.bottleo),steam:()=>steam(d.steam),records:()=>records(RECF),lotto:()=>lotto(LOTTO),fuel:()=>fuel(d.fuel),poem:()=>poem(d.poem),election:()=>election(d.election),intlelection:()=>intlElection(d.intlElection),byelection:()=>byElection(d.byElection),weekend:()=>weekend(WEEKE),countdown:()=>countdown(),word:()=>word(d.word),fact:()=>fact(d.fact),tips:()=>tips(TIPD),swansmulti:()=>swansmulti(SWM)};
  applyLayoutPrefs();
  document.getElementById('app').innerHTML=LAYOUT.sections.filter(x=>!(PREFS.hidden||[]).includes(x.id)).map(x=>{try{return R[x.id]?R[x.id]():''}catch(e){return ''}}).join('');
- lifeTile();
+ lifeTile();utilitiesTile();
  {let lifeDone=false;document.getElementById('navwrap').innerHTML=LAYOUT.sections.filter(x=>x.nav&&document.getElementById(x.id)).map(x=>{const L=LIFE.includes(x.id);const chip=L&&!lifeDone&&document.getElementById('lifestyle')?(lifeDone=true,'<a href="#more-lifestyle" class="lifechip" onclick="fromPage=true">Lifestyle</a>'):'';return chip+`<a href="#${x.id}"${L?' class="lifenav"':''}>${esc(x.nav)}</a>`}).join('');}
  addMore();
  appLinks(document);
@@ -2930,8 +2939,34 @@ function openLifestyle(){
  b.appendChild(wrap);sheet.querySelector('.stitle').textContent='Lifestyle';
  sheetFor='lifestyle';sheet.hidden=false;sheet.scrollTop=0;document.body.classList.add('sheet-open');
 }
+function utilitiesTile(){
+ const old=document.getElementById('utilities');if(old)old.remove();
+ const isMobile=matchMedia('(max-width:700px)').matches;
+ const utilIds=isMobile?['countdown']:[];
+ document.querySelectorAll('#app section.inutil').forEach(x=>x.classList.remove('inutil'));
+ if(!utilIds.length){const st=document.getElementById('utilcss');if(st)st.textContent='';return}
+ const have=utilIds.map(id=>document.getElementById(id)).filter(Boolean);if(!have.length)return;
+ have.forEach(x=>x.classList.add('inutil'));
+ let st=document.getElementById('utilcss');if(!st){st=document.createElement('style');st.id='utilcss';document.head.appendChild(st)}
+ st.textContent=utilIds.map(id=>`#app #${id}`).join(',')+'{display:none!important}';
+ const ttl=sec=>{const h=sec.querySelector('.shead h2');return h?h.textContent.trim():sec.id};
+ const el=document.createElement('section');el.className='panel lifetile';el.id='utilities';
+ el.innerHTML=`<div class="shead">${icon('gear','ico')}<h2>Utilities</h2><a class="seemore lifeall" href="#more-utilities" onclick="fromPage=true">See all</a></div><div class="lifeg">${have.map(sec=>`<a class="lifeit" href="#more-${sec.id}" onclick="fromPage=true">${icon('calendar','ico')}<span>${esc(ttl(sec))}</span><i>›</i></a>`).join('')}</div>`;
+ const life=document.getElementById('lifestyle');
+ if(life)life.parentNode.insertBefore(el,life.nextSibling);else document.getElementById('app').appendChild(el);
+}
+function openUtilities(){
+ const b=sheet.querySelector('.sheetbody');b.innerHTML='';const wrap=document.createElement('div');wrap.className='lifepage';
+ const utilIds=['countdown'];
+ utilIds.forEach(id=>{const sec=document.getElementById(id);if(!sec)return;const c=sec.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));c.querySelectorAll('.seemore').forEach(e=>e.remove());
+  if(c.querySelector('.xtra')){const h=c.querySelector('.shead');if(h){const a=document.createElement('a');a.className='seemore';a.href='#more-'+id;a.textContent='See more';h.appendChild(a)}}
+  wrap.appendChild(c)});
+ b.appendChild(wrap);sheet.querySelector('.stitle').textContent='Utilities';
+ sheetFor='utilities';sheet.hidden=false;sheet.scrollTop=0;document.body.classList.add('sheet-open');
+}
 function openSheet(id){
  if(id==='lifestyle'){sheet.dataset.parent='';openLifestyle();return}
+ if(id==='utilities'){sheet.dataset.parent='';openUtilities();return}
  sheet.dataset.parent=(!sheet.hidden&&sheetFor==='lifestyle')||(sheet.dataset.parent==='lifestyle'&&!sheet.hidden)?'lifestyle':'';
  const sec=document.getElementById(id);if(!sec||!sec.classList.contains('panel'))return;
  const c=sec.cloneNode(true);c.removeAttribute('id');c.classList.add('full');
@@ -2946,6 +2981,7 @@ function openSheet(id){
 function closeSheet(){if(sheet.hidden)return;sheet.hidden=true;document.body.classList.remove('sheet-open');}
 sheet.querySelector('.back').addEventListener('click',e=>{e.preventDefault();
  if(sheet.dataset.parent==='lifestyle'){sheet.dataset.parent='';history.replaceState(null,'','#more-lifestyle');openLifestyle();return}
+ if(sheet.dataset.parent==='utilities'){sheet.dataset.parent='';history.replaceState(null,'','#more-utilities');openUtilities();return}
  if(fromPage){fromPage=false;history.back()}else{closeSheet();history.replaceState(null,'','#'+sheetFor);const t=document.getElementById(sheetFor);if(t)t.scrollIntoView()}});
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#more-([\w-]+)$/);if(m)openSheet(m[1]);else closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)sheet.querySelector('.back').click()});
